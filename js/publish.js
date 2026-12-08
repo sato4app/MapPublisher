@@ -13,6 +13,9 @@
 // 画面は「いまユーザーに見えているもの」を映すことを原則とする。公開に失敗したときは
 // 読み込んだデータを捨てて公開中の状態へ戻し、地図と件数が公開されていない内容を
 // 映したままになるのを防ぐ。
+//
+// 「公開せずに出力」は、公開で送るのと同じ内容をファイルに保存するだけで、サーバーには何も送らない。
+// minoh-hiking の確認用サーバー（scripts/dev-server.mjs）に渡して、公開前に利用者アプリの表示を確かめるのに使う。
 
 import {
     API_URLS, PUBLISH_TOKEN_KEY, MAPDATA_TYPES, MAPDATA_TYPE_LABELS, TILE_COUNT_UNIT
@@ -113,6 +116,7 @@ const DATASETS = {
         buttonId: 'publishClosureBtn',
         versionInputId: 'closureVersion',
         exportButtonId: 'exportClosureBtn',
+        draftButtonId: 'exportDraftClosureBtn',
         isLoaded: () => ClosureData.isLoaded(),
         build: () => ClosureData.buildPublishData(),
         restore: json => restoreGeoJson(ClosureData, json),
@@ -134,6 +138,7 @@ const DATASETS = {
         buttonId: 'publishMapDataBtn',
         versionInputId: 'mapDataVersion',
         exportButtonId: 'exportMapDataBtn',
+        draftButtonId: 'exportDraftMapDataBtn',
         isLoaded: () => MapData.isLoaded(),
         build: () => MapData.buildPublishData(),
         restore: json => restoreGeoJson(MapData, json),
@@ -156,6 +161,7 @@ const DATASETS = {
         buttonId: 'publishTileBtn',
         versionInputId: 'tileVersion',
         exportButtonId: 'exportTileBtn',
+        draftButtonId: 'exportDraftTileBtn',
         isLoaded: () => TileData.isLoaded(),
         build: () => TileData.buildPublishData(),
         restore: json => TileData.load(json),
@@ -470,10 +476,13 @@ async function restoreToPublished(dataset) {
     showMessage(`公開中の${dataset.label}に戻しました`, 'warning');
 }
 
-async function publishDataset(dataset) {
+// 公開で送る内容（読み込んだデータ + 公開バージョン）を組み立てる。公開と「公開せずに出力」で共通にし、
+// 出力したファイルが公開で送る内容と同じになるようにする。
+// 読み込み・公開バージョン・体裁に問題があれば知らせて null を返す。action は案内の文言（'公開' / '出力'）
+function buildPublishPayload(dataset, action) {
     if (!dataset.isLoaded()) {
-        showMessage(`公開する${dataset.label}が読み込まれていません`, 'warning');
-        return;
+        showMessage(`${action}する${dataset.label}が読み込まれていません`, 'warning');
+        return null;
     }
 
     // 公開バージョンは送信側が決める（契約 §4.2）。形式はここで確かめる。
@@ -482,7 +491,7 @@ async function publishDataset(dataset) {
     if (!isValidVersion(version)) {
         showMessage('公開バージョンは yyyy.nn 形式で入力してください（例: 2026.01）', 'error');
         versionInput(dataset).focus();
-        return;
+        return null;
     }
 
     // version は公開時に決まるため、データモジュールではなくここで足す。
@@ -494,9 +503,36 @@ async function publishDataset(dataset) {
 
     const invalid = dataset.validate(data);
     if (invalid) {
-        showMessage(`公開できません: ${invalid}`, 'error');
-        return;
+        showMessage(`${action}できません: ${invalid}`, 'error');
+        return null;
     }
+    return data;
+}
+
+// ===== 公開せずに出力（確認用） =====
+
+// 公開で送るのと同じ内容を、公開せずにファイルに保存する（サーバーには何も送らない）。
+// minoh-hiking の確認用サーバー（scripts/dev-server.mjs）に渡すと、公開した場合と同じデータで
+// 利用者アプリの表示を確かめられる。公開すると、すぐに利用者アプリへ届いてしまうため。
+// updatedAt は公開時にサーバーが付けるため入れない。
+// ファイル名は「公開済みデータを出力」と同じ形に「_未公開」を付け、公開済みのファイルと見分けられるようにする
+async function exportDraft(dataset) {
+    const data = buildPublishPayload(dataset, '出力');
+    if (!data) return;
+
+    const fileName = dataset.fileName(data).replace(/(\.[^.]+)$/, '_未公開$1');
+    const saved = await saveAsFile(data, fileName);
+    if (saved) {
+        showMessage(`公開前の${dataset.label}（${data.version}）を出力しました（公開はしていません）`, 'success');
+    }
+}
+
+// ===== 公開の実行 =====
+
+async function publishDataset(dataset) {
+    const data = buildPublishPayload(dataset, '公開');
+    if (!data) return;
+    const { version } = data;
 
     // 確認ダイアログに並記するため、その場で最新の公開データを取得する。
     // 種別ごとの内訳を出すには本体が要るため、ここでは本体を取りに行く
@@ -566,6 +602,7 @@ export function setupPublish(onDataChanged) {
     Object.values(DATASETS).forEach(dataset => {
         bindBusyButton(dataset.buttonId, () => publishDataset(dataset));
         bindBusyButton(dataset.exportButtonId, () => exportPublished(dataset));
+        bindBusyButton(dataset.draftButtonId, () => exportDraft(dataset));
 
         versionInput(dataset).addEventListener('input', function () {
             this.dataset.edited = 'true';
