@@ -12,12 +12,15 @@
   - **地図タイルのダウンロード領域** … tiles。DownloadArea が出力した `tile_manifest.json`。
     GeoJSON ではないため整形せず、`version` だけを画面で指定した値にして送る。
     配信範囲はズームレベルを1つ選んで地図に表示する
+- 公開すると、すぐに利用者アプリへ届く。公開前に表示を確かめるときは、**「公開せずに出力」** で
+  公開と同じ内容をファイル（名前の末尾に `_未公開`）に保存し、minoh-hiking の確認用サーバーで PC から確かめる
+  （サーバーには何も送らない）。
 
 **本アプリは編集を行わない。** 地点・ルート・スポットの編集、通行止め地点の登録は MapEditor、
 オフライン地図の範囲指定は DownloadArea の役割であり、
 本アプリは「読み込む → 確認する → 公開する」に絞っている。
 
-再構成の経緯と全体計画は [docs/migration-plan-202611.md](docs/migration-plan-202611.md) を参照。
+再構成の経緯と全体計画は [docs/migration-plan-202612.md](docs/migration-plan-202612.md) を参照。
 
 ## 位置づけ
 
@@ -68,7 +71,7 @@ js/
   closureData.js    通行止め地点の保持・表示・公開用整形
   tileData.js       タイル一覧の保持・件数・領域表示（整形は行わない）
   fileIO.js         ファイルの読み込み（置換方式）・保存
-  publish.js        公開（POST・件数差分の確認・E01〜E06・失敗時の復元）・公開済みデータの出力
+  publish.js        公開（POST・件数差分の確認・E01〜E06・失敗時の復元）・公開済みデータの出力・公開せずに出力
   message.js        トーストメッセージ
   version.js        公開バージョン（yyyy.nn）の形式判定と既定値の算出
   utils.js          日付・座標の丸め・任意項目の取り出し・HTMLエスケープ・ファイル保存
@@ -79,10 +82,10 @@ docs/               仕様書一式
 
 | 文書 | 内容 |
 |------|------|
-| [migration-plan-202611.md](docs/migration-plan-202611.md) | 再構成・移行の実装計画（3リポジトリ横断） |
-| [funcspec-202611.md](docs/funcspec-202611.md) | 機能仕様（本アプリの正本） |
-| [dataspec-202611.md](docs/dataspec-202611.md) | 入力 GeoJSON の仕様と公開スキーマへの整形規則 |
-| [usersGuide-202611.md](docs/usersGuide-202611.md) | 利用者の手引（運用担当者向けの操作手順・エラー対応・トークン設定） |
+| [migration-plan-202612.md](docs/migration-plan-202612.md) | 再構成・移行の実装計画（3リポジトリ横断） |
+| [funcspec-202612.md](docs/funcspec-202612.md) | 機能仕様（本アプリの正本） |
+| [dataspec-202612.md](docs/dataspec-202612.md) | 入力 GeoJSON の仕様と公開スキーマへの整形規則 |
+| [usersGuide-202612.md](docs/usersGuide-202612.md) | 利用者の手引（運用担当者向けの操作手順・エラー対応・トークン設定） |
 
 ## 公開API について
 
@@ -97,7 +100,7 @@ docs/               仕様書一式
 | POST | `/api/tiles` | 地図タイルのダウンロード領域の公開（全置換） |
 
 **公開API の仕様は minoh-hiking
-[`docs/publish-api-202608.md`](../../ナビアプリ/minoh-hiking/docs/publish-api-202608.md)
+[`docs/publish-api-202612.md`](../minoh-hiking/docs/publish-api-202612.md)
 （契約バージョン 3.2）が正本であり、本リポジトリには書き写さない。**
 
 座標範囲・`id` 一意・`type` の妥当性、タイルの `z` や `tile_count` の照合といった検証は
@@ -124,4 +127,4 @@ docs/               仕様書一式
 | `tiles` | `2026.01` | 1405枚（5レイヤー） |
 
 残作業と稼働状況の詳細は
-[migration-plan-202611.md §7](docs/migration-plan-202611.md) を参照。
+[migration-plan-202612.md §7](docs/migration-plan-202612.md) を参照。
