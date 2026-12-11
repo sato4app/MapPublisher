@@ -82,8 +82,21 @@ function breakdownClosures(geojson) {
 
 // タイル一覧はレイヤー別の枚数で示す。壊れたマニフェストや取り違えは、
 // 合計だけを見ても気づきにくく、レイヤー別なら公開直前に捕まえられる。
+// 地図と標高は分けない（レイヤーキーで見分けられる。dem10_z14_default 等）
 function breakdownTiles(manifest) {
     return TileData.layerCountsOf(manifest).map(l => ({ label: l.key, count: l.count }));
+}
+
+// 公開中には標高タイルがあり、これから公開するデータに無いときに知らせる。
+// DownloadArea でルートを読み込まずに出力したファイルには標高のレイヤーが無く、
+// 公開すると配信中の標高タイルの一覧が消える。減少の一覧にも出るが、
+// レイヤーキーが並ぶだけでは「標高が丸ごと消える」ことに気づきにくい。
+function tileConfirmNotes(publishedData, nextData) {
+    if (!TileData.hasDemTiles(publishedData) || TileData.hasDemTiles(nextData)) return [];
+    return [
+        '【注意】標高タイルの一覧が配信から消えます。',
+        '  DownloadArea でルートを読み込まずに出力したファイルではありませんか。'
+    ];
 }
 
 // ===== 出力ファイル名 =====
@@ -103,6 +116,7 @@ function fileVersion(published) {
 // validate / count / restore をデータセット側に持たせているのは、tiles が
 // GeoJSON ではないため（契約 2.1 §3.6）。共通処理から FeatureCollection の
 // 決め打ちを外し、形の違いはこの表に閉じ込める。
+// confirmNotes（任意）は、確認ダイアログに足す注意の行を返す（公開中のデータ, これから公開するデータ）。
 //
 // 並び順は index.html のパネルと揃える（更新頻度の高い順）。
 const DATASETS = {
@@ -153,7 +167,7 @@ const DATASETS = {
     },
     tiles: {
         key: 'tiles',
-        label: '地図タイルのダウンロード領域',
+        label: '地図・標高タイルのダウンロード領域',
         url: API_URLS.tiles,
         unit: TILE_COUNT_UNIT,
         sourceApp: 'DownloadArea',
@@ -168,7 +182,8 @@ const DATASETS = {
         validate: TileData.findFormatProblem,
         count: TileData.countTilesOf,
         breakdown: breakdownTiles,
-        // レイヤー別の枚数は5つあり名前に入れると長すぎるため、レイヤー数と合計だけを付ける
+        confirmNotes: tileConfirmNotes,
+        // レイヤー別の枚数は5〜8つあり名前に入れると長すぎるため、レイヤー数と合計だけを付ける
         fileName: p => `TileManifest-${fileVersion(p)}`
             + `_L${TileData.layerCountsOf(p).length}_T${TileData.countTilesOf(p)}.json`
     }
@@ -323,8 +338,8 @@ function findDecreases(publishedBreakdown, nextBreakdown) {
 
 // 確認ダイアログ。version は運用者が決めるが、番号を見ても内容の取り違えは分からない
 // （古いファイルから新しい番号で公開できてしまう）。種別ごとの件数差分を並記し、
-// 誤ったファイルからの公開に気づけるようにする。
-function buildConfirmMessage(dataset, published, publishedBreakdown, next) {
+// 誤ったファイルからの公開に気づけるようにする。notes はデータセット固有の注意（confirmNotes）
+function buildConfirmMessage(dataset, published, publishedBreakdown, next, notes) {
     const lines = [`${dataset.label}をユーザーへ公開します。`, ''];
 
     if (published) {
@@ -355,6 +370,10 @@ function buildConfirmMessage(dataset, published, publishedBreakdown, next) {
                 lines.push(`  ${d.label} ${d.before} → ${d.after}（${d.after - d.before}）`);
             });
         }
+    }
+
+    if (notes.length > 0) {
+        lines.push('', ...notes);
     }
 
     if (next.count === 0) {
@@ -552,8 +571,12 @@ async function publishDataset(dataset) {
     }
 
     const next = { version, breakdown: dataset.breakdown(data), count: dataset.count(data) };
+    // 公開中のデータを取得できなかったときは比べようがないため、注意は出さない
+    const notes = publishedData && dataset.confirmNotes
+        ? dataset.confirmNotes(publishedData, data)
+        : [];
 
-    if (!confirm(buildConfirmMessage(dataset, published, publishedBreakdown, next))) {
+    if (!confirm(buildConfirmMessage(dataset, published, publishedBreakdown, next, notes))) {
         return;
     }
 

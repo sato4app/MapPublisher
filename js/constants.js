@@ -100,7 +100,7 @@ export const CLOSURE_KIND_LABELS = {
 // 公開スキーマでは kind は closed / difficult のみで、未選択は存在しない。
 export const CLOSURE_DEFAULT_KIND = 'closed';
 
-// ===== 地図タイルのダウンロード領域（tiles）=====
+// ===== 地図・標高タイルのダウンロード領域（tiles）=====
 // GeoJSON ではない（契約 2.1 §3.6）。DownloadArea が出力した tile_manifest.json を
 // そのまま公開するため、整形用の定義は持たない。
 
@@ -110,7 +110,28 @@ export const TILE_COUNT_UNIT = '枚';
 // レイヤーキー（z14_default 等）はアプリが「基本／詳細」の区分に使う。
 // 命名はサーバーも検証しないため、表示でも読み替えずそのまま出す。
 
-// 地図に重ねるダウンロード領域の見た目。color / weight / opacity は外周線、
+// タイルの種類（layers.*.tileset。契約 3.3）。無いときは地図（std）とみなす
+// （2026-12 より前の DownloadArea の出力には tileset が無い）。
+export const MAP_TILESET = 'std';
+
+// 標高タイルの種類と表示名（選択欄では「標高10m z14」のように z を添える）。
+// 並びは解像度の粗い順で、同じ z に複数あるときの並び順にも使う。
+// tileset の値の検査はしない（公開API の責務。契約 §11）。ここに無い種類は
+// 「その他」として名前のまま表示する。
+export const DEM_TILESET_LABELS = {
+    dem_png: '標高10m',
+    dem5a_png: '標高5m',
+    dem1a_png: '標高1m'
+};
+
+// タイルの区分（選択欄の optgroup・枚数表示の行の見出し）。この順に並べる
+export const TILE_GROUP_LABELS = {
+    map: '地図',
+    dem: '標高',
+    other: 'その他'
+};
+
+// 地図タイル（std）のダウンロード領域の見た目。color / weight / opacity は外周線、
 // fillColor / fillOpacity は塗りに使う（tileData.js の描画を参照）。
 // ハイキングマップデータ（緑・青）とも通行止め地点（赤・黄）とも重ならない紫にして、
 // 3つを同時に表示しても取り違えないようにする。
@@ -123,7 +144,18 @@ export const TILE_AREA_STYLE = {
     fillOpacity: 0.15
 };
 
-// ズームレベルの既定値。読み込んだファイルに無ければ最も近いレベルを選ぶ。
-// 想定する範囲（z14〜z18）の中ほどで、領域の広がりと配信するタイルの細かさを
-// 同時に確かめやすい。
+// 標高タイルのダウンロード領域の見た目（DownloadArea の DEM_GRID_COLOR と同じ茶）。
+// 地図タイル（紫）・ハイキングマップデータ（緑・青）・通行止め（赤・黄）と見分ける。
+// 地図（std）以外の種類はすべてこの色で描く（tileData.js の描画を参照）
+export const DEM_AREA_STYLE = {
+    color: '#92400E',
+    weight: 2,
+    opacity: 0.9,
+    fillColor: '#B45309',
+    fillOpacity: 0.15
+};
+
+// 表示する範囲の既定値（地図 std のズームレベル）。読み込んだファイルに無ければ
+// 最も近いレベルを選ぶ。想定する範囲（z14〜z18）の中ほどで、領域の広がりと
+// 配信するタイルの細かさを同時に確かめやすい。
 export const TILE_DEFAULT_ZOOM = 17;
