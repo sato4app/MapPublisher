@@ -1,6 +1,6 @@
 # MapPublisher データ仕様書（入力 GeoJSON と公開スキーマへの整形）
 
-**バージョン:** 2.18
+**バージョン:** 2.19
 **最終更新日:** 2026年12月21日
 **対象アプリ:** MapPublisher
 **関連:**
@@ -196,6 +196,7 @@ MapEditor は通行止め・通行困難地点（`closure`）と使用禁止施�
 | `reason` | string | — | △ | 値があるときのみ |
 | `note` | string | — | △ | 値があるときのみ |
 | `relatedRoute` | string | — | △ | 値があるときのみ |
+| `startDate` | string（`YYYY-MM-DD`） | — | △ | 規制開始日（MapEditor の登録地点の「規制開始」）。値があるときのみ。**公開API 契約（3.4）には無い**（§7.2） |
 | `reopenDate` | string（`YYYY-MM-DD`） | — | △ | 解除予定日。値があるときのみ。形式の検査はサーバーが行う（契約 3.1） |
 | `updatedAt` | string | — | ○ | 地点ごとの更新日時。無ければ空文字 |
 | `status` | — | — | × | **廃止済み。読み込み時に除去する** |
@@ -234,6 +235,7 @@ MapEditor は通行止め・通行困難地点（`closure`）と使用禁止施�
 | `spotId` | string | ○ | ○ | 基点のスポットの `id`。無ければ空文字 |
 | `kind` | `prohibited` / `other` | ○ | ○ | §4.3。`other` は当面運用しない区分のため、読み込み時に警告する（§6.2。公開は止めない） |
 | `note` | string | — | △ | 値があるときのみ |
+| `startDate` | string（`YYYY-MM-DD`） | — | △ | 規制開始日（MapEditor の登録施設の「規制開始」）。値があるときのみ。扱いは通行止め地点と同じ（§4.2） |
 | `reopenDate` | string（`YYYY-MM-DD`） | — | △ | 解除予定日。値があるときのみ。形式の検査はサーバーが行う（closures の `reopenDate` として通行止め地点と同じ検査を受ける） |
 | `updatedAt` | string | ○ | ○ | 施設の最終更新日。無ければ空文字 |
 
@@ -430,8 +432,8 @@ GeoJSON のデータセットでは次のとおり確かめ、満たさなけれ
 | `ポイントGPS` | `type` → `id` → `name` →（`englishName`）→（`description`） |
 | `spot` | `type` → `name` →（`englishName`） |
 | `route` | `type` → `id` →（`name`）→（`englishName`）→ `startPointGPS` → `endPointGPS` |
-| `closure` | `type` → `id` → `name` →（`englishName`）→ `kind` →（`reason`）→（`note`）→（`relatedRoute`）→（`reopenDate`）→ `updatedAt` |
-| `facility` | `type` → `id` → `name` →（`englishName`）→ `spotId` → `kind` →（`note`）→（`reopenDate`）→ `updatedAt` |
+| `closure` | `type` → `id` → `name` →（`englishName`）→ `kind` →（`reason`）→（`note`）→（`relatedRoute`）→（`startDate`）→（`reopenDate`）→ `updatedAt` |
+| `facility` | `type` → `id` → `name` →（`englishName`）→ `spotId` → `kind` →（`note`）→（`startDate`）→（`reopenDate`）→ `updatedAt` |
 
 括弧付きは**値があるときのみ**出力する。
 括弧の無い `id` / `name`、facility の `spotId`、および closure・facility の `updatedAt` は、値が無ければ空文字で出力する。
@@ -442,6 +444,12 @@ GeoJSON のデータセットでは次のとおり確かめ、満たさなけれ
 > `kind` は `other` 以外をすべて `prohibited` として出力する。
 > `englishName` は前後の空白を除き、空なら出力しない（mapdata と同じ `pickText`）。
 > 公開API は closures の Feature の `type` を検査しないため、facility も closures として受け付けられる。
+>
+> **`startDate`（規制開始日）は公開API 契約（3.4）に無い項目**だが、値があれば送る。MapEditor が 2026-12-21 に
+> 登録地点・使用禁止施設へ加えた項目で、置き場所も MapEditor の出力と同じく `reopenDate` の直前にした。
+> 公開API は closures のプロパティを検査せずにそのまま保存し、対応していない利用者アプリは無視するため、
+> 契約への追加を待たずに送っておける（施設を契約の定義より先に公開したのと同じ考え方）。
+> 形式（`YYYY-MM-DD`）は MapEditor の日付入力で決まり、サーバーでは検査されない（検査されるのは `reopenDate` のみ）。
 
 ### 7.3 座標
 
@@ -494,7 +502,7 @@ geometry の座標、および `startPointGPS` / `endPointGPS` を
       "type": "Feature",
       "properties": {
         "type": "facility", "id": "F-01", "name": "トイレ", "englishName": "Toilet", "spotId": "spot012",
-        "kind": "prohibited", "note": "改修工事中", "updatedAt": "2026-12-18"
+        "kind": "prohibited", "note": "改修工事中", "startDate": "2026-12-15", "updatedAt": "2026-12-18"
       },
       "geometry": { "type": "Point", "coordinates": [135.47204, 34.85367, 150.5] }
     }
@@ -589,6 +597,7 @@ geometry の座標、および `startPointGPS` / `endPointGPS` を
 
 | 日付 | バージョン | 内容 |
 |------|-----------|------|
+| 2026-12-21 | 2.19 | MapEditor が通行止め・通行困難地点と使用禁止施設に加えた**規制開始日（`startDate`・`YYYY-MM-DD`・任意）**を読み込み、公開するようにした（§4.2・§4.4・§7.2・§7.4 の例）。値があるときだけ `reopenDate` の直前に出力する。公開API 契約（3.4）には無い項目だが、API は closures のプロパティを検査せずに保存し、未対応の利用者アプリは無視するため先に送る旨を §7.2 に追記 |
 | 2026-12-21 | 2.18 | 通行止め・使用禁止施設の出力ファイル名から `_O{その他}` を外し、区分「その他」が 1 件以上あるときだけ末尾に `_Other{件数}` を付けるようにした（§8.1・§9.1）。「その他」は当面運用しない区分のため。MapEditor の出力名の変更に揃えた |
 | 2026-12-21 | 2.17 | 区分「その他」（`kind: other`）の使用禁止施設を読み込むと**警告する**ようになったことを反映（§4.4・§6.2）。「その他」は当面運用しない区分のため。公開は止めない |
 | 2026-12-20 | 2.16 | 通行止め地点と使用禁止施設の**英語名（`englishName`）**を公開するようにした（公開API 契約 3.4。§4.2・§4.4・§7.2・§7.4 の例）。通行止め地点は MapEditor の登録地点の「英語名」、使用禁止施設は MapEditor が基点のスポットの英語名を写したもの。値があるときだけ `name` の直後に出力する。closure・facility の公開スキーマの正本が minoh-hiking `publish-api-202612.md` §3.3 になった旨を §7.2 に追記 |
