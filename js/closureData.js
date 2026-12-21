@@ -254,10 +254,10 @@ export function setVisible(visible) {
 
 // ===== 公開用整形 =====
 
-// 規制開始日（startDate）は MapEditor が 2026-12-21 に加えた項目で、公開API 契約（3.4）にはまだ無い。
-// 公開API は closures のプロパティを検査せずに保存し、対応していない利用者アプリは無視するため、先に送っておく
-// （使用禁止施設を契約の定義より先に公開したのと同じ考え方）。形式（YYYY-MM-DD）は MapEditor の日付入力で決まる。
-// 置き場所は MapEditor の出力と同じく reopenDate の直前
+// 規制開始日（startDate。公開API 契約 3.5〜）は MapEditor が 2026-12-21 に加えた項目で、値があるときだけ送る。
+// 利用者アプリ（minoh-hiking）は、規制開始日を迎えるまでその地点・施設を地図に表示しない。
+// 形式（YYYY-MM-DD の実在日付）は MapEditor の日付入力で決まり、検査は reopenDate と同じくサーバーが行う
+// （不正なら 400 の理由をそのまま表示する）。置き場所は MapEditor の出力と同じく reopenDate の直前
 
 // 通行止め地点は公開スキーマ（publish-api-202612.md §3.3.1）のプロパティ順に整形する。
 // 英語名（englishName）は値があるときだけ送る（契約 3.4〜）
