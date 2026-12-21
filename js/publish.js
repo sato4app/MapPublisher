@@ -161,10 +161,12 @@ const DATASETS = {
         count: countFeatures,
         breakdown: breakdownClosures,
         confirmNotes: closureConfirmNotes,
-        // 区分の並びは MapEditor の出力名（Closure-{日付}_C_D_P_O）に揃える
+        // 区分の並びは MapEditor の出力名（Closure-{日付}_C_D_P）に揃える。
+        // 施設の区分「その他」は当面運用しないため、MapEditor と同じく1件以上のときだけ _Other{件数} を付ける
         fileName: p => {
             const c = ClosureData.countsOf(p.features);
-            return `Closure-${fileVersion(p)}_C${c.closed}_D${c.difficult}_P${c.prohibited}_O${c.other}.geojson`;
+            const other = c.other > 0 ? `_Other${c.other}` : '';
+            return `Closure-${fileVersion(p)}_C${c.closed}_D${c.difficult}_P${c.prohibited}${other}.geojson`;
         }
     },
     mapdata: {
